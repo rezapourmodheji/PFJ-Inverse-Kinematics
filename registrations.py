@@ -1,0 +1,193 @@
+
+import numpy as np
+import os
+
+
+# ── Helper function to create double-backslash path for Adams .cmd ────────────
+def doublebs(path: str) -> str:
+    """Convert single backslashes to double backslashes for Adams .cmd files."""
+    return path.replace('\\', '\\\\')
+def doublefs(path: str) -> str:
+    """Convert single backslashes to double backslashes for Adams .cmd files."""
+    print(f"Original path: {path}")
+    return path.replace('/', '//')
+
+def create_transformation_matrix(origin, x_axis, y_axis, z_axis):
+    """
+    Creates a 4×4 homogeneous transformation matrix from origin and orthonormal basis vectors.
+    
+    Parameters:
+    -----------
+    origin : np.ndarray
+        Shape (3,) or (1,3) - position of the new frame origin in global coordinates
+    x_axis : np.ndarray
+        Shape (3,) or (1,3) - unit vector along the new frame's X-axis (in global coords)
+    y_axis : np.ndarray
+        Shape (3,) or (1,3) - unit vector along the new frame's Y-axis (in global coords)
+    z_axis : np.ndarray
+        Shape (3,) or (1,3) - unit vector along the new frame's Z-axis (in global coords)
+    
+    Returns:
+    --------
+    T : np.ndarray
+        4×4 transformation matrix (rotation + translation)
+        Format:
+            [ R11 R12 R13 Tx ]
+            [ R21 R22 R23 Ty ]
+            [ R31 R32 R33 Tz ]
+            [  0   0   0  1  ]
+    """
+    # Ensure all inputs are 1D arrays (flatten if needed)
+    origin = np.asarray(origin).flatten()
+    x_axis = np.asarray(x_axis).flatten()
+    y_axis = np.asarray(y_axis).flatten()
+    z_axis = np.asarray(z_axis).flatten()
+    
+    # Check shapes
+    if any(arr.shape != (3,) for arr in [origin, x_axis, y_axis, z_axis]):
+        raise ValueError("All inputs must be convertible to shape (3,)")
+
+    # Build rotation matrix (columns are the basis vectors)
+    R = np.column_stack((x_axis, y_axis, z_axis))
+    
+    # Create 4×4 transformation matrix
+    T = np.eye(4)           # starts with identity
+    T[:3, :3] = R           # insert rotation part
+    T[:3, 3]  = origin      # insert translation part
+    
+    return T
+
+
+def define_coordinate_system(p1, p2, p3) -> np.ndarray:
+    """
+    Define a 4x4 transformation matrix for the coordinate system.
+    - Origin at p1
+    - Y-axis along p1 to p2
+    - XY-plane defined by p1, p2, p3
+    Returns the 4x4 matrix T_local_to_global
+    """
+    p1 = np.array(p1)
+    p2 = np.array(p2)
+    p3 = np.array(p3)
+    
+    # Y vector (normalized)
+    vec_y = p2 - p1
+    norm_y = vec_y / np.linalg.norm(vec_y)
+    
+    # Temporary vector for plane
+    vec_temp = p3 - p1
+    
+    # Z vector: normal to the plane (cross product of vec_y and vec_temp)
+    vec_z = np.cross(vec_y, vec_temp)
+    norm_z = vec_z / np.linalg.norm(vec_z)
+    
+    # X vector: cross product of norm_y and norm_z for right-handed system
+    # Wait, actually for right-handed: cross(norm_z, norm_y) or cross(norm_y, norm_z)?
+    # To have cross(x, y) = z
+    # x = cross(y, z)
+    norm_x = np.cross(norm_y, norm_z)
+    # Normalize (though should be unit already if inputs are)
+    norm_x = norm_x / np.linalg.norm(norm_x)
+    
+    # Rotation matrix: columns are basis vectors x, y, z
+    R = np.column_stack((norm_x, norm_y, norm_z))
+    
+    # 4x4 transformation: [R, origin; 0 0 0 1]
+    T = np.eye(4)
+    T[:3, :3] = R
+    T[:3, 3] = p1
+    
+    return T
+
+def tfm2euler123(T: np.ndarray, degrees=True) -> np.ndarray:
+    
+    """
+    Convert a 4x4 homogeneous transform to
+    [x, y, z, alpha_x, beta_y, gamma_z]
+    using intrinsic Euler 1-2-3 (Rx Ry Rz).
+    """
+
+    # --- Translation ---
+    x, y, z = T[0:3, 3]
+
+    # --- Rotation matrix ---
+    R = T[0:3, 0:3]
+
+    # --- Euler 1-2-3 extraction (MATLAB equivalent) ---
+    alpha = np.arctan2(-R[1, 2], R[2, 2])    # X
+    beta  = np.arctan2( R[0, 2],
+                         np.sqrt(R[0, 1]**2 + R[0, 0]**2) )  # Y
+    gamma = np.arctan2(-R[0, 1], R[0, 0])    # Z
+
+    angles = np.array([alpha, beta, gamma])
+
+    if degrees:
+        angles = np.degrees(angles)
+
+    XYZ123 = np.hstack((x, y, z, angles))
+
+    return XYZ123
+    
+
+
+def euler1232tfm(rx, ry, rz):
+    cx, sx = np.cos(rx), np.sin(rx)
+    cy, sy = np.cos(ry), np.sin(ry)
+    cz, sz = np.cos(rz), np.sin(rz)
+    
+    Rx = np.array([[1,0,0], [0,cx,-sx], [0,sx,cx]])
+    Ry = np.array([[cy,0,sy], [0,1,0], [-sy,0,cy]])
+    Rz = np.array([[cz,-sz,0], [sz,cz,0], [0,0,1]])
+    
+    return Rz @ Ry @ Rx   # intrinsic = multiply right to left
+
+
+def write_tfm_file(patacs, save_folder, filename="transformation.tfm"):
+    """
+    Write a .tfm file containing:
+    - 4x4 transformation matrix (patacs)
+    - blank lines
+    - Euler angles (XYZ123) + translation with comments
+
+    Parameters:
+    -----------
+    patacs : np.ndarray (4,4)
+        The 4x4 homogeneous transformation matrix
+    save_folder : str
+        Directory where the file should be saved
+    filename : str, optional
+        Name of the output file (default: 'PatCT2PC.tfm')
+    """
+    # Make sure it's a numpy array and 4x4
+    patacs = np.asarray(patacs)
+    if patacs.shape != (4, 4):
+        raise ValueError("patacs must be a 4×4 matrix")
+
+    # Full path
+    full_path = os.path.join(save_folder, filename)
+
+    # Get the 6-element vector [rx, ry, rz, tx, ty, tz]
+    # (assuming you already have the function from before)
+    angles = tfm2euler123(patacs)
+
+    # Open file in write mode
+    with open(full_path, 'w', encoding='utf-8') as fid:
+        # Write the 4×4 matrix (4 lines, space-separated)
+        for row in patacs:
+            fid.write(f"{row[0]:f} {row[1]:f} {row[2]:f} {row[3]:f}\n")
+
+        # Two blank lines (like your \n\n)
+        fid.write("\n\n")
+
+        # Write the angles section
+        fid.write("\n")
+        fid.write("Units: mm\n")
+        fid.write(f"# rotation x:   {angles[0]:10.6f}\n")
+        fid.write(f"# rotation y:   {angles[1]:10.6f}\n")
+        fid.write(f"# rotation z:   {angles[2]:10.6f}\n")
+        fid.write(f"# translation x: {angles[3]:10.6f}\n")
+        fid.write(f"# translation y: {angles[4]:10.6f}\n")
+        fid.write(f"# translation z: {angles[5]:10.6f}\n")
+
+    print(f"File successfully written: {full_path}")
+

@@ -13,7 +13,7 @@ import shutil
 
 
 print(' ----------------------------------------------------------')
-print(' ------------------ Running the Code ----------------------')
+print(' ---------------- Running in Geomagic Wrap ----------------')
 print(' ----------------------------------------------------------')
 print('															  ')
 print('															  ')
@@ -21,17 +21,17 @@ print('															  ')
 
 study = 'S:\\BiomechanicsResearch\\groupImhauser\\Modeling\\TKA modeling projects\\' + \
         'Zimmer Persona PS - CPS -UC - MC\\PFJ-Inverse-Kinematics\\'
+study = r'C:\\temp\\PFJ-Inverse-Kinematics\\'
 
-# fem_spheres = ['F1'] #['F1','F2','F3','F4']
-# tib_spheres = [] #['T1','T2','T3','T4']
-# pat_spheres = [] #['P1','P2','P3','P4']
+
+
 fem_spheres = ['F1','F2','F3','F4']
 tib_spheres = ['T1','T2','T3','T4']
 pat_spheres = ['P1','P2','P3','P4']
 spheres = fem_spheres + tib_spheres + pat_spheres
 
-subs = ['TKA-Pilots']
-cases = ['MC']
+subs = ['TTOS07']
+cases = ['T01']
 
 def inspect_object(obj, max_value_len=60):
     """Quick & opinionated inspector"""

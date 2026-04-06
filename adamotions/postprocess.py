@@ -1,0 +1,27 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+
+class PostProcessMixin:
+    def postprocess_ik(self):
+        """Post-process the Inverse Kinematics data"""
+        print(f"Post-processing inverse kinematics data for {self.name}")
+
+        ik_output = pd.read_csv(self.output_dir / f"{self.model_name}.tab", sep='\t', skiprows=1)
+        ik_output.columns = [col.strip() for col in ik_output.columns]  # Clean column names
+
+        # Example: Plot Time vs. Alpha
+        plt.figure(figsize=(10, 6))
+        plt.plot(ik_output['Time'], ik_output['AlphaTib'], label='AlphaTib')
+        plt.plot(ik_output['Time'], ik_output['BetaPat'], label='BetaPat')
+        plt.plot(ik_output['Time'], ik_output['GammaTib'], label='GammaTib')
+        plt.xlabel('Time')
+        plt.ylabel('Angle (degrees)')
+        plt.title('AlphaTib, BetaPat, and GammaTib over Time')
+        plt.legend()
+        plt.show()
+
+        # Example: Basic stats
+        print(ik_output.describe())
+
+        # For correlations (useful for stats)
+        print(ik_output.corr())

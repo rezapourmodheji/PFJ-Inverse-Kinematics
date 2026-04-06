@@ -9,7 +9,7 @@ Creates standardized folder structure for TKA modeling projects
 import os
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-subjects = ['TKAP01']
+subjects = ['TTOS07']
 cases = ['T01']
 
 # Base study path (Windows style)
@@ -55,7 +55,8 @@ def create_subject_structure():
                     'Geometries',
                     'Transformations',
                     'Lig_update',
-                    'ligOpt'
+                    'ligOpt' ,
+                    'Motions'
                 ],
                 'model_outputs': [
                     'Ligaments'

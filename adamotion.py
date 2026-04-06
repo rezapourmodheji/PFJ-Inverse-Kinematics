@@ -17,6 +17,7 @@ from registrations import (
     define_coordinate_system,
     tfm2euler123,
     write_tfm_file,
+    read_tfm_file,
 )
 
 class Adamotion:
@@ -38,12 +39,13 @@ class Adamotion:
 
         # Derived paths
         self.subject_dir = self.study_root / "Data_Reduced" / "Subjects" / subject / case
-        self.landmarks_dir = self.study_root / "Data_Raw" / "Subjects" / subject / case / "CT-Data" / "Geometries"
-        self.cmd_dir      = self.subject_dir / "Macros and CMD"
-        self.geom_dir     = self.subject_dir / "model_inputs" / "Geometries"
-        self.motion_dir   = self.subject_dir / "model_inputs" / "Motions"
-        self.bin_dir      = self.subject_dir / "bin_models"
+        self.landmarks_dir  = self.study_root / "Data_Raw" / "Subjects" / subject / case / "CT-Data" / "Geometries"
+        self.cmd_dir        = self.subject_dir / "Macros and CMD"
+        self.geom_dir       = self.subject_dir / "model_inputs" / "Geometries"
+        self.motion_dir     = self.subject_dir / "model_inputs" / "Motions"
+        self.bin_dir        = self.subject_dir / "bin_models"
         self.transforms_dir = self.subject_dir / "model_inputs" / "Transformations"
+        self.output_dir     = self.subject_dir / "model_outputs"
         
 
         
@@ -229,6 +231,7 @@ class Adamotion:
         self.ct_data = pd.read_excel(landmrks_filename)
         # Femur Transformation Matrix
         MARKERS_F = self.MARKERS[0:3]  # ['F1','F2','F3','F4']
+        print(MARKERS_F)
         ct_data_markerset = self.ct_data[self.ct_data['feature'].isin(MARKERS_F)]
         F_CTs = []
         for _, row in ct_data_markerset.iterrows():
@@ -238,6 +241,7 @@ class Adamotion:
             F_CTs.append([x, y, z])
         # Tibia Transformation Matrix
         MARKERS_T = self.MARKERS[4:7]  # ['T1','T2','T3','T4']
+        print(MARKERS_T)
         ct_data_markerset = self.ct_data[self.ct_data['feature'].isin(MARKERS_T)]
         T_CTs = []
         for _, row in ct_data_markerset.iterrows():
@@ -247,6 +251,7 @@ class Adamotion:
             T_CTs.append([x, y, z])
         # Patella Transformation Matrix
         MARKERS_P = self.MARKERS[8:11]  # ['P1','P2','P3','P4']
+        print(MARKERS_P)
         ct_data_markerset = self.ct_data[self.ct_data['feature'].isin(MARKERS_P)]
         P_CTs = []
         for _, row in ct_data_markerset.iterrows():
@@ -266,19 +271,20 @@ class Adamotion:
         mocap_csv = self.motion_dir / f"{self.name}_markers.csv"
         mocap_data = pd.read_csv(mocap_csv)
         
-        R_P2MC = define_coordinate_system(   [mocap_data['P1_X'][0],mocap_data['P1_Y'][0],mocap_data['P1_Z'][0]],
-                                                [mocap_data['P2_X'][0],mocap_data['P2_Y'][0],mocap_data['P2_Z'][0]],
-                                                [mocap_data['P3_X'][0],mocap_data['P3_Y'][0],mocap_data['P3_Z'][0]])
-        R_F2MC = define_coordinate_system(   [mocap_data['F1_X'][0],mocap_data['F1_Y'][0],mocap_data['F1_Z'][0]],
-                                                [mocap_data['F2_X'][0],mocap_data['F2_Y'][0],mocap_data['F2_Z'][0]],
-                                                [mocap_data['F3_X'][0],mocap_data['F3_Y'][0],mocap_data['F3_Z'][0]])
-        R_T2MC = define_coordinate_system(   [mocap_data['T1_X'][0],mocap_data['T1_Y'][0],mocap_data['T1_Z'][0]],
-                                                [mocap_data['T2_X'][0],mocap_data['T2_Y'][0],mocap_data['T2_Z'][0]],
-                                                [mocap_data['T3_X'][0],mocap_data['T3_Y'][0],mocap_data['T3_Z'][0]])
+        R_P2MC = define_coordinate_system(  [mocap_data['P1_X'][0],mocap_data['P1_Y'][0],mocap_data['P1_Z'][0]],
+                                            [mocap_data['P2_X'][0],mocap_data['P2_Y'][0],mocap_data['P2_Z'][0]],
+                                            [mocap_data['P3_X'][0],mocap_data['P3_Y'][0],mocap_data['P3_Z'][0]])
+        R_F2MC = define_coordinate_system(  [mocap_data['F1_X'][0],mocap_data['F1_Y'][0],mocap_data['F1_Z'][0]],
+                                            [mocap_data['F2_X'][0],mocap_data['F2_Y'][0],mocap_data['F2_Z'][0]],
+                                            [mocap_data['F3_X'][0],mocap_data['F3_Y'][0],mocap_data['F3_Z'][0]])
+        R_T2MC = define_coordinate_system(  [mocap_data['T1_X'][0],mocap_data['T1_Y'][0],mocap_data['T1_Z'][0]],
+                                            [mocap_data['T2_X'][0],mocap_data['T2_Y'][0],mocap_data['T2_Z'][0]],
+                                            [mocap_data['T3_X'][0],mocap_data['T3_Y'][0],mocap_data['T3_Z'][0]])
+        # R_MC = R_T2MC * T
         # Check transformation:
         print(R_F2MC@[0,0,0,1])
         print(np.array([mocap_data['F1_X'][0],mocap_data['F1_Y'][0],mocap_data['F1_Z'][0]]))
-
+        
         
         # An example for transformation check
         # ---------------- Start ---------------------
@@ -329,12 +335,12 @@ class Adamotion:
             else:
                 vec = np.array([0.0 for izero in range(6)])
             fid.write(f'move object geometry = {BONE}.SOLID{iBONE+1} &\n')
-            fid.write(f'    c1={vec[3]} &\n')
-            fid.write(f'    c2={vec[4]} &\n')
-            fid.write(f'    c3={vec[5]} &\n')
-            fid.write(f'    a1={np.degrees(vec[0])} &\n')
-            fid.write(f'    a2={np.degrees(vec[1])} &\n')
-            fid.write(f'    a3={np.degrees(vec[2])}  \n')
+            fid.write(f'    c1={vec[0]} &\n')
+            fid.write(f'    c2={vec[1]} &\n')
+            fid.write(f'    c3={vec[2]} &\n')
+            fid.write(f'    a1={vec[3]} &\n')
+            fid.write(f'    a2={vec[4]} &\n')
+            fid.write(f'    a3={vec[5]}  \n')
             # fid.write(f'    a1=0.0 &\n')
             # fid.write(f'    a2=0.0 &\n')
             # fid.write(f'    a3=0.0  \n')
@@ -570,55 +576,74 @@ class Adamotion:
         write_tfm_file(R_CT2Tib , self.transforms_dir, 'R_CT2Tib.tfm')
         self.e123_Tib2CT = tfm2euler123(R_Tib2CT)
 
+
+        # Patella
+        R_CT2Pat, XForm_CT2Pat = read_tfm_file(self.transforms_dir / 'R_CT2Pat.tfm')
+        R_Pat2CT = np.linalg.inv(R_CT2Pat)
+        x_pat = R_Pat2CT[:3,0] 
+        y_pat = R_Pat2CT[:3,1]
+        z_pat = R_Pat2CT[:3,2]
+        PatCenter = (R_Pat2CT @ np.append(np.array([0,0,0]), 1))[:3]
+        self.e123_Pat2CT = tfm2euler123(R_Pat2CT)
+        
+
+
+
         # Tibia with respect to Femur
         TwrtF = R_CT2Fem @ R_Tib2CT # TwrtF*Fem = Tib
         write_tfm_file(TwrtF , self.transforms_dir, 'TwrtF.tfm')
         TwrtF_123 = tfm2euler123(TwrtF)
 
-        if check_acs:
-            mesh_fem = pv.read(self.geom_dir / "Fem.stl")
-            arrow_e1_fem = pv.Arrow(
-                start=FemMidCond,
-                direction=x_fem,
-                scale=50
-            )
-            arrow_e2_fem = pv.Arrow(
-                start=FemMidCond,
-                direction=y_fem,
-                scale=50
-            )
-            arrow_e3_fem = pv.Arrow(
-                start=FemMidCond,
-                direction=z_fem,
-                scale=50
-            )
+        # Patella with respect to Femur
+        PwrtF = R_CT2Fem @ R_Pat2CT # PwrtF*Fem = Pat
+        write_tfm_file(PwrtF , self.transforms_dir, 'PwrtF.tfm')
+        PwrtF_123 = tfm2euler123(PwrtF)
 
-            mesh_tib = pv.read(self.geom_dir / "Tib.stl")
-            arrow_e1_tib = pv.Arrow(
-                    start=TibMidSpine,
-                    direction=x_tib,
-                    scale=50
-                )
-            arrow_e2_tib = pv.Arrow(
-                start=TibMidSpine,
-                direction=y_tib,
-                scale=50
-            )
-            arrow_e3_tib = pv.Arrow(
-                start=TibMidSpine,
-                direction=z_tib,
-                scale=50
-            )
-            
+        if check_acs:
             plotter = pv.Plotter()
+            # add Fem
+            mesh_fem = pv.read(self.geom_dir / "Fem.stl")
             plotter.add_mesh(mesh_fem, color='lightgrey', opacity=0.7)
+            for vecf, color, label in zip(
+                [x_fem, y_fem, z_fem],
+                ["red", "lime", "blue"],
+                ["x", "y", "z"]):
+                arrow_fem = pv.Arrow(
+                        start=FemMidCond,
+                        direction=vecf,
+                        scale=50
+                        ) 
+                plotter.add_mesh(
+                    arrow_fem, color=color, name=f"arrow_Fem_{color}"
+                )
+                
+                                
+
+            # add Tib
+            mesh_tib = pv.read(self.geom_dir / "Tib.stl")
             plotter.add_mesh(mesh_tib, color='lightgrey', opacity=0.7)
-            plotter.add_mesh(arrow_e1_fem)
-            plotter.add_mesh(arrow_e2_fem)
-            plotter.add_mesh(arrow_e3_fem)
-            plotter.add_mesh(arrow_e1_tib)
-            plotter.add_mesh(arrow_e2_tib)
-            plotter.add_mesh(arrow_e3_tib)
+            for vect, color in zip([x_tib, y_tib, z_tib], ["red", "lime", "blue"]):
+                arrow_tib = pv.Arrow(
+                        start=TibMidSpine,
+                        direction=vect,
+                        scale=50
+                )
+                plotter.add_mesh(
+                    arrow_tib, color=color, name=f"arrow_Tib_{color}"
+                )
+            
+            # add Pat
+            mesh_pat = pv.read(self.geom_dir / "Pat.stl")
+            plotter.add_mesh(mesh_pat, color='lightgrey', opacity=0.7)
+            for vecp, color in zip([x_pat, y_pat, z_pat], ["red", "lime", "blue"]):
+                arrow_pat = pv.Arrow(
+                        start=PatCenter,
+                        direction=vecp,
+                        scale=50
+                )
+                plotter.add_mesh(
+                    arrow_pat, color=color, name=f"arrow_Pat_{color}"
+                )
             plotter.show()
 
     
@@ -630,6 +655,8 @@ class Adamotion:
         # Read binary model
         input_bin_name = f"{self.subject}_C2"
         fid.write(f'file bin read file="{self.bin_dir}/{input_bin_name}.bin" \n!\n!\n')
+
+
         fid.write('! ----- 1. Create Ref Markes ----- !\n')
         fid.write(f'marker create marker=.{self.model_name}.Tib.TibRef &\n')
         fid.write(f'    location = {self.e123_Tib2CT[0]:.6f}, {self.e123_Tib2CT[1]:.6f}, {self.e123_Tib2CT[2]:.6f} &\n')
@@ -645,6 +672,14 @@ class Adamotion:
         fid.write(f"marker attributes  marker_name =.{self.model_name}.Fem.FemRef &\n")
         fid.write("    visibility = off\n")
         fid.write("!\n")
+        fid.write(f'marker create marker=.{self.model_name}.Pat.PatRef &\n')
+        fid.write(f'    location = {self.e123_Pat2CT[0]:.6f}, {self.e123_Pat2CT[1]:.6f}, {self.e123_Pat2CT[2]:.6f} &\n')
+        fid.write(f'     orientation = {self.e123_Pat2CT[3]:.6f}, {self.e123_Pat2CT[4]:.6f}, {self.e123_Pat2CT[5]:.6f}\n')
+        fid.write('!\n')
+        fid.write(f"marker attributes  marker_name =.{self.model_name}.Pat.PatRef &\n")
+        fid.write("    visibility = off\n")
+
+
         fid.write(f'marker create marker=.{self.model_name}.Tib.TibRefatFem &\n')
         fid.write(f'    location = {self.e123_Fem2CT[0]:.6f}, {self.e123_Fem2CT[1]:.6f}, {self.e123_Fem2CT[2]:.6f} &\n')
         fid.write(f'     orientation = {self.e123_Fem2CT[3]:.6f}, {self.e123_Fem2CT[4]:.6f}, {self.e123_Fem2CT[5]:.6f}\n')
@@ -652,7 +687,15 @@ class Adamotion:
         fid.write(f"marker attributes  marker_name =.{self.model_name}.Tib.TibRefatFem &\n")
         fid.write("    visibility = off\n")
         fid.write("!\n")
-        
+        fid.write(f'marker create marker=.{self.model_name}.Pat.PatRefatFem &\n')
+        fid.write(f'    location = {self.e123_Fem2CT[0]:.6f}, {self.e123_Fem2CT[1]:.6f}, {self.e123_Fem2CT[2]:.6f} &\n')
+        fid.write(f'     orientation = {self.e123_Fem2CT[3]:.6f}, {self.e123_Fem2CT[4]:.6f}, {self.e123_Fem2CT[5]:.6f}\n')
+        fid.write('!\n')
+        fid.write(f"marker attributes  marker_name =.{self.model_name}.Pat.PatRefatFem &\n")
+        fid.write("    visibility = off\n")
+        fid.write("!\n")
+
+
         fid.write('! ----- TwrtF Measures ----- !\r\n')
         fid.write('!\r\n')
         for iComp in range(1, 4):       # 1,2,3
@@ -669,15 +712,34 @@ class Adamotion:
                 fid.write(f'data_element attributes  data_element_name = .{self.model_name}.{measure_name} &\r\n')
                 fid.write(f'    color = WHITE\r\n')
                 fid.write(f'!\r\n')
+        
+        fid.write('! ----- PwrtF Measures ----- !\r\n')
+        fid.write('!\r\n')
+        for iComp in range(1, 4):       # 1,2,3
+            for jComp in range(1, 4):   # 1,2,3
+                measure_name = 'PwrtF' + str(iComp) + str(jComp)
+                component    = 'mat_' + str(iComp) + '_' + str(jComp) + '_component'
+                fid.write(f'measure create orient  measure_name = .{self.model_name}.{measure_name} &\r\n')
+                fid.write(f'    to_frame = .{self.model_name}.Pat.PatRef &\r\n')
+                fid.write(f'    from_frame = .{self.model_name}.Fem.FemRef &\r\n')
+                fid.write(f'    characteristic = direction_cosines &\r\n')
+                fid.write(f'    component = {component} &\r\n')
+                fid.write(f'    create_measure_display = no\r\n')
+                fid.write(f'!\r\n')
+                fid.write(f'data_element attributes  data_element_name = .{self.model_name}.{measure_name} &\r\n')
+                fid.write(f'    color = WHITE\r\n')
+                fid.write(f'!\r\n')
+
+
 
         fid.write('! ----- Translation Measures ----- !\r\n')
         fid.write('!\r\n')
-        measures = ['ZwrtFem', 'YwrtFem', 'XwrtFem']
+        measures = ['ZTwrtFem', 'YTwrtFem', 'XTwrtFem']
         components = ['z', 'y', 'x']
-        for i in range(3):  # 0,1,2 → corresponding to 1:3 in MATLAB
+        for i in range(3):  # 0,1,2 
             meas_name = measures[i]
             comp_name = components[i] + '_componen'   # note: keeping the typo as in original
-
+            # 
             fid.write(f'measure create pt2pt  measure_name = .{self.model_name}.{meas_name} &\r\n')
             fid.write(f'    from_point = .{self.model_name}.Fem.FemRef &\r\n')
             fid.write(f'    to_point = .{self.model_name}.Tib.TibRef &\r\n')
@@ -690,46 +752,200 @@ class Adamotion:
             fid.write(f'data_element attributes  data_element_name = .{self.model_name}.{meas_name} &\r\n')
             fid.write(f'    color = WHITE\r\n')
             fid.write('!\r\n')
+        
+        measures = ['ZPwrtFem', 'YPwrtFem', 'XPwrtFem']
+        components = ['z', 'y', 'x']
+        for i in range(3):  # 0,1,2 
+            meas_name = measures[i]
+            comp_name = components[i] + '_componen'   # note: keeping the typo as in original
+            fid.write(f'measure create pt2pt  measure_name = .{self.model_name}.{meas_name} &\r\n')
+            fid.write(f'    from_point = .{self.model_name}.Fem.FemRef &\r\n')
+            fid.write(f'    to_point = .{self.model_name}.Pat.PatRef &\r\n')
+            fid.write(f'    characteristic = translational_displacement &\r\n')
+            fid.write(f'    component = {comp_name} &\r\n')
+            fid.write(f'    coordinate_rframe = .{self.model_name}.Fem.FemRef &\r\n')
+            fid.write('    create_measure_display = no\r\n')
+            fid.write('!\r\n')
+
+            fid.write(f'data_element attributes  data_element_name = .{self.model_name}.{meas_name} &\r\n')
+            fid.write(f'    color = WHITE\r\n')
+            fid.write('!\r\n')
 
 
         #
-        fid.write('! ----- E2 vector ----- !\n')
+        fid.write('! ----- E2 vector Tibia ----- !\n')
         fid.write('!\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2_X function ="-{self.model_name}.TwrtF31" &\n')
+        # E2_X
+        fun_str = f'-{self.model_name}.TwrtF31'
+        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2T_X function ="{fun_str}" &\n')
         fid.write(f'    create_measure_display = no\n')
         fid.write('!\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2_Y function ="0.0" &\n')
+        # E2_Y
+        fun_str = f'0.0'
+        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2T_Y function ="{fun_str}" &\n')
         fid.write(f'    create_measure_display = no\n')
         fid.write('!\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2_Z function ="{self.model_name}.TwrtF11" &\n')
-        fid.write(f'    create_measure_display = no\n')
-        fid.write('!\n')
-        # Write binary model
-
-        fid.write('! ----- Kinematics Rotations ----- !\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.Alpha function="-ASIN(.{self.model_name}.Float_E2_X)" &\n')
-        fid.write(f'    units = angle   create_measure_display = no\n')
-        fid.write('!\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.Beta function="(PI/2)-ACOS(.{self.model_name}.TwrtF21 )" &\n')
-        fid.write(f'    units = angle   create_measure_display = no\n')
-        fid.write('!\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.Gamma function="-ASIN(((.{self.model_name}.TwrtF12*.{self.model_name}.Float_E2_X)+(.{self.model_name}.TwrtF22*.{self.model_name}.Float_E2_Y)+(.{self.model_name}.TwrtF32*.{self.model_name}.Float_E2_Z)))" &\n')
-        fid.write(f'    units = angle   create_measure_display = no\n')
-        fid.write('!\n')
-        fid.write('! ----- Kinematics Translations ----- !\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.q1 function=".{self.model_name}.YwrtFem" &\n')
-        fid.write(f'    create_measure_display = no\n')
-        fid.write('!\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.q2 function="(.{self.model_name}.Float_E2_X*.{self.model_name}.XwrtFem)+(.{self.model_name}.Float_E2_Y*.{self.model_name}.YwrtFem)+(.{self.model_name}.Float_E2_Z*.{self.model_name}.ZwrtFem)" &\n')
-        fid.write(f'    create_measure_display = no\n')
-        fid.write('!\n')
-        fid.write(f'measure cre function measure = .{self.model_name}.q3 function="(.{self.model_name}.XwrtFem*.{self.model_name}.TwrtF11+.{self.model_name}.YwrtFem*.{self.model_name}.TwrtF21+.{self.model_name}.ZwrtFem*.{self.model_name}.TwrtF31)" &\n')
+        # E2_Z
+        fun_str = f'{self.model_name}.TwrtF11'
+        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2T_Z function ="{fun_str}" &\n')
         fid.write(f'    create_measure_display = no\n')
         fid.write('!\n')
 
+        fid.write('! ----- E2 vector Patella ----- !\n')
+        fid.write('!\n')
+        # E2_X
+        fun_str = f'-{self.model_name}.PwrtF33'
+        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2P_X function ="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+        # E2_Y
+        fun_str = f'0.0'
+        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2P_Y function ="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+        # E2_Z
+        fun_str = f'{self.model_name}.PwrtF13'
+        fid.write(f'measure cre function measure = .{self.model_name}.Float_E2P_Z function ="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+
+        
+        # Tibia with respect to Femur Rotations
+        fid.write('! ----- Tibiofemoral Kinematics Rotations ----- !\n')
+        # Alpha
+        # fun_str = f'if(TwrtF33:PI+ASIN(Float_E2_X),PI/2,-ASIN(Float_E2_X))'
+        # fun_str = f'-ASIN(.{self.model_name}.Float_E2_X)'
+        # fun_str = f'if(ASIN(Float_E2_X):PI/2+ASIN(Float_E2_X),PI/2,PI/2-ASIN(Float_E2_X))'
+        # fun_str = f'ACOS(TwrtF33)'
+        # fun_str = f'if(ASIN(Float_E2_X):-ASIN(Float_E2_X),PI/2,PI/2-ASIN(Float_E2_X))'
+        fun_str = f'-ASIN(Float_E2T_X)'
+        fid.write(f'measure cre function measure = .{self.model_name}.AlphaTib function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        # Beta
+        fun_str = f'(PI/2)-ACOS(.{self.model_name}.TwrtF21)'
+        fid.write(f'measure cre function measure = .{self.model_name}.BetaTib function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        # Gamma
+        fun_str = f'-ASIN(((.{self.model_name}.TwrtF12*.{self.model_name}.Float_E2T_X)+(.{self.model_name}.TwrtF22*.{self.model_name}.Float_E2T_Y)+(.{self.model_name}.TwrtF32*.{self.model_name}.Float_E2T_Z)))'
+        fid.write(f'measure cre function measure = .{self.model_name}.GammaTib function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+
+        # Tibia with respect to Femur Translations
+        fid.write('! ----- Tibiofemoral Kinematics Translations ----- !\n')
+        # q1
+        fun_str = f'.{self.model_name}.YTwrtFem'
+        fid.write(f'measure cre function measure = .{self.model_name}.q1Tib function="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+        # q2
+        fun_str = f'(.{self.model_name}.Float_E2T_X*.{self.model_name}.XTwrtFem)+(.{self.model_name}.Float_E2T_Y*.{self.model_name}.YTwrtFem)+(.{self.model_name}.Float_E2T_Z*.{self.model_name}.ZTwrtFem)'
+        fid.write(f'measure cre function measure = .{self.model_name}.q2Tib function="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+        # q3
+        fun_str = f'(.{self.model_name}.XTwrtFem*.{self.model_name}.TwrtF11+.{self.model_name}.YTwrtFem*.{self.model_name}.TwrtF21+.{self.model_name}.ZTwrtFem*.{self.model_name}.TwrtF31)'
+        fid.write(f'measure cre function measure = .{self.model_name}.q3Tib function="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+
+        # Patella with respect to Femur
+        fid.write('! ----- Patellofemoral Kinematics Rotations ----- !\n')
+        # Alpha
+        fun_str = f'-ASIN(Float_E2P_Z)'
+        fid.write(f'measure cre function measure = .{self.model_name}.AlphaPat function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        # Beta
+        fun_str = f'ACOS(PwrtF23)'
+        fid.write(f'measure cre function measure = .{self.model_name}.BetaPat function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        # Gamma
+        fun_str = f'-ASIN(((.{self.model_name}.PwrtF12*.{self.model_name}.Float_E2P_X)+(.{self.model_name}.PwrtF22*.{self.model_name}.Float_E2P_Y)+(.{self.model_name}.PwrtF32*.{self.model_name}.Float_E2P_Z)))'
+        fid.write(f'measure cre function measure = .{self.model_name}.GammaPat function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+
+        fid.write('! ----- Patellofemoral Kinematics Translations ----- !\n')
+        # q1
+        fun_str = f'.{self.model_name}.YPwrtFem'
+        fid.write(f'measure cre function measure = .{self.model_name}.q1Pat function="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+        # q2
+        fun_str = f'(.{self.model_name}.Float_E2P_X*.{self.model_name}.XPwrtFem)+(.{self.model_name}.Float_E2P_Y*.{self.model_name}.YPwrtFem)+(.{self.model_name}.Float_E2P_Z*.{self.model_name}.ZPwrtFem)'
+        fid.write(f'measure cre function measure = .{self.model_name}.q2Pat function="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
+        # q3
+        fun_str = f'(.{self.model_name}.XPwrtFem*.{self.model_name}.PwrtF13+.{self.model_name}.YPwrtFem*.{self.model_name}.PwrtF23+.{self.model_name}.ZPwrtFem*.{self.model_name}.PwrtF33)'
+        fid.write(f'measure cre function measure = .{self.model_name}.q3Pat function="{fun_str}" &\n')
+        fid.write(f'    create_measure_display = no\n')
+        fid.write('!\n')
 
         fid.write('! ----- Save the binary model ----- !\n')
         output_bin_name = f"{self.subject}_C3"
+        fid.write(f'file bin write file="{self.bin_dir}/{output_bin_name}.bin" \n!\n!\n')
+        fid.write('!\n')
+
+    def create_extforces(self):
+        cmd_file = self.cmd_path("04_create_extforces")
+        with open(cmd_file, "w", encoding="utf-8") as fid:
+            self._write_create_extforces(fid)
+        self.run_adams(cmd_file)
+    def _write_create_extforces(self, fid):
+        # Read binary model
+        input_bin_name = f"{self.subject}_C3"
+        fid.write(f'file bin read file="{self.bin_dir}/{input_bin_name}.bin" \n!\n!\n')
+
+        
+
+        
+        fid.write('! ----- Save the binary model ----- !\n')
+        output_bin_name = f"{self.subject}_C4"
+        fid.write(f'file bin write file="{self.bin_dir}/{output_bin_name}.bin" \n!\n!\n')
+        fid.write('!\n')
+
+
+    def create_simulation(self):
+        cmd_file = self.cmd_path("05_create_simulation")
+        with open(cmd_file, "w", encoding="utf-8") as fid:
+            self._write_create_simulation(fid)
+        self.run_adams(cmd_file)
+
+    def _write_create_simulation(self, fid):
+        # Read binary model
+        input_bin_name = f"{self.subject}_C4"
+        fid.write(f'file bin read file="{self.bin_dir}/{input_bin_name}.bin" \n!\n!\n')
+
+        # Simulation
+        fid.write('! ----- Inverse Kinematics Simulation ----- !\n')
+        totalTime = self.mocap_data['Time'].values[-1]
+        print(f"Total simulation time: {totalTime:.2f} seconds")
+        # fid.write(f'simulation single_run transient type=dynamic initial_static=no duration={totalTime} step_size=0.01\n!\n')
+        fid.write(f'simulation single_run transient type=dynamic initial_static=no duration={totalTime} number_of_steps = 2000\n!\n')
+
+        
+        # Export Analysis
+        xvar = ['AlphaTib', 'BetaTib', 'GammaTib', 'q1Tib', 'q2Tib', 'q3Tib', 'AlphaPat', 'BetaPat', 'GammaPat', 'q1Pat', 'q2Pat', 'q3Pat']
+        fid.write('! ----- Export Analysis ----- !\n')
+        fid.write('xy_plot template modify plot=.plot_1 auto_title=yes auto_subtitle=yes auto_date=yes auto_analysis_name=yes table=no\n')
+        fid.write('xy_plot template clear plot=.plot_1\n')
+        for kvar in range(len(xvar)):
+            fid.write(f'xy_plot curve create curve=.plot_1.curve_{kvar+1} \
+                      create_page=no calculate_axis_limits=no dmeasure=.{self.model_name}.{xvar[kvar]} \
+                      run=.{self.model_name}.Last_Run auto_axis=UNITS\n')
+        fid.write('xy_plot template calculate_axis_limits plot_name=.plot_1\n')
+        fid.write('file table write  &\n')
+        fid.write(f'file_name = "{self.output_dir}/{self.model_name}" &\n')
+        fid.write('plot_name = .plot_1 &\n')
+        fid.write('format = spreadsheet\n!\n')
+
+        fid.write('! ----- Save the binary model ----- !\n')
+        output_bin_name = f"{self.subject}_C5"
         fid.write(f'file bin write file="{self.bin_dir}/{output_bin_name}.bin" \n!\n!\n')
         fid.write('!\n')
 
@@ -830,6 +1046,7 @@ class Adamotion:
         
         output_csv = str(self.motion_dir / f"{self.name}_markers.csv")
         df.to_csv(output_csv, index=False)
+        self.mocap_data = df
 
         if check_motion:
             # Check if the motion file exists and is valid
@@ -869,17 +1086,41 @@ class Adamotion:
             plt.tight_layout(rect=[0, 0, 1, 0.96])  # make room for suptitle
             plt.show()
 
-    
+    def postprocess(self):
+        """Post-process the Inverse Kinematics data"""
+        print(f"Post-processing inverse kinematics data for {self.name}")
+
+        ik_output = pd.read_csv(self.output_dir / f"{self.model_name}.tab", sep='\t', skiprows=1)
+        ik_output.columns = [col.strip() for col in ik_output.columns]  # Clean column names
+
+        # Example: Plot Time vs. Alpha
+        plt.figure(figsize=(10, 6))
+        plt.plot(ik_output['Time'], ik_output['AlphaTib'], label='AlphaTib')
+        plt.plot(ik_output['Time'], ik_output['BetaPat'], label='BetaPat')
+        plt.plot(ik_output['Time'], ik_output['GammaTib'], label='GammaTib')
+        plt.xlabel('Time')
+        plt.ylabel('Angle (degrees)')
+        plt.title('AlphaTib, BetaPat, and GammaTib over Time')
+        plt.legend()
+        plt.show()
+
+        # Example: Basic stats
+        print(ik_output.describe())
+
+        # For correlations (useful for stats)
+        print(ik_output.corr())
 
     def run(self):
         """Call this once per case – it does everything in the correct order"""
         print(f"\n=== Starting pipeline for {self.name} ===")
 
 
-
-        self.import_bones()      # step 1
         self.create_motions(check_motion=False)            # uncomment when you need it
+        # return
+        # self.import_bones()      # step 1
         self.create_markers()    # step 2
         self.create_measures(check_acs=False)   # step 3
+        # self.create_simulation()  # step 4
+        self.postprocess()       # step 5
 
         print(f"=== Finished {self.name} ===\n")

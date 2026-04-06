@@ -1,6 +1,7 @@
 
 import numpy as np
 import os
+import re
 
 
 # ── Helper function to create double-backslash path for Adams .cmd ────────────
@@ -108,7 +109,9 @@ def tfm2euler123(T: np.ndarray, degrees=True) -> np.ndarray:
     """
 
     # --- Translation ---
-    x, y, z = T[0:3, 3]
+    xyz = (T @ np.array([0, 0, 0, 1]))[:3]   # homogeneous multiplication
+    x, y, z = xyz
+    print(f"Translation: x={x:.3f}, y={y:.3f}, z={z:.3f}")
 
     # --- Rotation matrix ---
     R = T[0:3, 0:3]
@@ -191,3 +194,87 @@ def write_tfm_file(patacs, save_folder, filename="transformation.tfm"):
 
     print(f"File successfully written: {full_path}")
 
+
+def read_tfm_file(filepath):
+    """
+    Read a .tfm file and extract:
+    - 4×4 homogeneous transformation matrix
+    - Euler angles + translation vector (if present in comments)
+
+    Returns
+    -------
+    patacs : np.ndarray (4,4)
+        The 4×4 transformation matrix
+    euler_xyz_t : np.ndarray (6,) or None
+        [rx, ry, rz, tx, ty, tz] in degrees and mm (XYZ123 convention)
+        or None if the comment section is missing / malformed
+
+    Raises
+    ------
+    FileNotFoundError, ValueError
+    """
+    if not os.path.isfile(filepath):
+        raise FileNotFoundError(f"File not found: {filepath}")
+
+    matrix_lines = []
+    euler_section_found = False
+    euler_values = [np.nan] * 6   # rx, ry, rz, tx, ty, tz
+
+    with open(filepath, 'r', encoding='utf-8') as fid:
+        lines = fid.readlines()
+
+    # ── Phase 1: Read the 4×4 matrix (first 4 non-empty lines) ───────────────
+    line_idx = 0
+    while len(matrix_lines) < 4 and line_idx < len(lines):
+        line = lines[line_idx].strip()
+        line_idx += 1
+        if not line or line.startswith('#') or line.startswith('!'):
+            continue
+        # Expect 4 floats per line
+        try:
+            vals = [float(x) for x in re.split(r'\s+', line) if x.strip()]
+            if len(vals) == 4:
+                matrix_lines.append(vals)
+            else:
+                raise ValueError(f"Expected 4 values per row, got {len(vals)}")
+        except ValueError as e:
+            raise ValueError(f"Failed to parse matrix row {len(matrix_lines)+1}: {line.strip()}") from e
+
+    if len(matrix_lines) != 4:
+        raise ValueError(f"Could not read exactly 4 rows for the transformation matrix (found {len(matrix_lines)})")
+
+    patacs = np.array(matrix_lines, dtype=float)
+    if patacs.shape != (4, 4):
+        raise ValueError(f"Matrix has wrong shape: {patacs.shape}")
+
+    # ── Phase 2: Look for Euler angles / translation in comment lines ────────
+    for line in lines[line_idx:]:  # continue from where matrix ended
+        line = line.strip()
+        if not line or line.startswith('!'):
+            continue
+
+        # Match lines like: "# rotation x:   -12.345678"
+        match = re.match(r'#\s*(rotation|translation)\s*([xyz])\s*:\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)', line, re.IGNORECASE)
+        if match:
+            euler_section_found = True
+            what, axis, value_str = match.groups()
+            value = float(value_str)
+
+            if what.lower().startswith('rotation'):
+                if axis.lower() == 'x':    euler_values[0] = value
+                elif axis.lower() == 'y':  euler_values[1] = value
+                elif axis.lower() == 'z':  euler_values[2] = value
+            elif what.lower().startswith('translation'):
+                if axis.lower() == 'x':    euler_values[3] = value
+                elif axis.lower() == 'y':  euler_values[4] = value
+                elif axis.lower() == 'z':  euler_values[5] = value
+
+    if euler_section_found:
+        euler_xyz_t = np.array(euler_values)
+        if np.any(np.isnan(euler_xyz_t)):
+            print("Warning: some Euler/translation values were not found → returning partial / NaN-filled array")
+    else:
+        euler_xyz_t = None
+        print("Note: no Euler angles / translation comment section found in the file")
+
+    return patacs, euler_xyz_t

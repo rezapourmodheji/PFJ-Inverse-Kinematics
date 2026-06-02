@@ -105,7 +105,7 @@ class MotionsMixin:
             # Check if the motion file exists and is valid
             # Plotting some data
             # Which markers do you want to plot?
-            markers_to_plot = ['F1', 'F2', 'F3', 'F4', 'T1', 'T2']   # ← change this list
+            markers_to_plot = ['F1', 'F2', 'F3', 'F4', 'T1', 'DISP']   # ← change this list
 
             # Create a figure with 6 subplots (3 rows × 2 columns)
             fig, axes = plt.subplots(nrows=3, ncols=2, figsize=(12, 8), sharex=True)

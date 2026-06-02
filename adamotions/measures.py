@@ -329,12 +329,13 @@ class MeasuresMixin:
         # Tibia with respect to Femur Rotations
         fid.write('! ----- Tibiofemoral Kinematics Rotations ----- !\n')
         # Alpha
-        # fun_str = f'if(TwrtF33:PI+ASIN(Float_E2_X),PI/2,-ASIN(Float_E2_X))'
+        # fun_str = f'if((Float_E2T_X+1):'
+        # fun_str = f'if(TwrtF33:(PI+ASIN(Float_E2T_X)),PI/2,-ASIN(Float_E2T_X))'
         # fun_str = f'-ASIN(.{self.model_name}.Float_E2_X)'
         # fun_str = f'if(ASIN(Float_E2_X):PI/2+ASIN(Float_E2_X),PI/2,PI/2-ASIN(Float_E2_X))'
-        # fun_str = f'ACOS(TwrtF33)'
-        # fun_str = f'if(ASIN(Float_E2_X):-ASIN(Float_E2_X),PI/2,PI/2-ASIN(Float_E2_X))'
-        fun_str = f'-ASIN(Float_E2T_X)'
+        # fun_str = f'(Float_E2T_X)'
+        # fun_str = f'if(ASIN(Float_E2T_X):-ASIN(Float_E2T_X),PI/2,PI/2-ASIN(Float_E2T_X))'
+        fun_str = f'(ACOS(TwrtF33))'
         fid.write(f'measure cre function measure = .{self.model_name}.AlphaTib function="{fun_str}" &\n')
         fid.write(f'    units = angle   create_measure_display = no\n')
         fid.write('!\n')
@@ -407,7 +408,34 @@ class MeasuresMixin:
         fid.write(f'    create_measure_display = no\n')
         fid.write('!\n')
 
+        
+        
+        fid.write('! ----- Other Measures ----- !\n')
+        fun_str = f'if(TwrtF33:(PI+ASIN(Float_E2T_X)),PI/2,-ASIN(Float_E2T_X))'
+        fun_str = f'(PI+ASIN(Float_E2T_X))'
+        fid.write(f'measure cre function measure = .{self.model_name}.measure_test_1 function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        
+        fun_str = f'(ASIN(Float_E2T_X))'
+        fid.write(f'measure cre function measure = .{self.model_name}.measure_test_2 function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        
+        fun_str = f'(ACOS(Float_E2T_X))'
+        fid.write(f'measure cre function measure = .{self.model_name}.measure_test_3 function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        
+        fun_str = f'(ACOS(TwrtF33))'
+        fid.write(f'measure cre function measure = .{self.model_name}.measure_test_4 function="{fun_str}" &\n')
+        fid.write(f'    units = angle   create_measure_display = no\n')
+        fid.write('!\n')
+        
+        
         fid.write('! ----- Save the binary model ----- !\n')
         output_bin_name = f"{self.subject}_C3"
         fid.write(f'file bin write file="{self.bin_dir}/{output_bin_name}.bin" \n!\n!\n')
         fid.write('!\n')
+        
+        

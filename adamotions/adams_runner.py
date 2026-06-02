@@ -1,5 +1,6 @@
 import subprocess
 from pathlib import Path
+import os
 
 class AdamsRunnerMixin:
 
@@ -39,6 +40,9 @@ class AdamsRunnerMixin:
                 text=True
             )
             print(f"   Adams finished OK for {self.name}")
+            if (self.cmd_dir / f"{cmd_path.stem}.log").exists():
+                os.unlink(self.cmd_dir / f"{cmd_path.stem}.log")
+            os.rename(self.cmd_dir / "aview.log", self.cmd_dir / f"{cmd_path.stem}.log")
         except subprocess.CalledProcessError as err:
             print(f"   !!! Adams ERROR for {self.name}")
             print(err.stderr)

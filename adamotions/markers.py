@@ -35,7 +35,7 @@ class MarkersMixin:
         
         fid.write('! ----- Positioning Landmarks ----- !\n')
          # Read landmark Excel file
-        landmrks_filename = self.landmarks_dir / (self.subject + '_' + 'landmarkBook.xlsx')
+        landmrks_filename = self.landmarks_dir / (self.subject + '_' + 'landmarkBook_Trial1.xlsx')
         self.ct_data = pd.read_excel(landmrks_filename)
         # Femur Transformation Matrix
         MARKERS_F = self.MARKERS[0:3]  # ['F1','F2','F3','F4']
@@ -262,9 +262,10 @@ class MarkersMixin:
             fid.write('    visibility = off\n')
 
 
-        
-
-        
+        if self.subject == 'TKAS00' and self.case == 'Intact_cLatMenisc_CT2':
+            bone_deact = 'Fem'
+            marker_deact = 'F2'
+            fid.write(f'entity attr entity_name=.{self.model_name}.BUSHING_{bone_deact}_{marker_deact} active=off dependents_active=off\n')
         
         mocap_csv = self.motion_dir / f"{self.name}_markers.csv"
         fid.write(f'file testdata read splines &\n')

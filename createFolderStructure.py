@@ -9,8 +9,8 @@ Creates standardized folder structure for TKA modeling projects
 import os
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-subjects = ['TTOS07']
-cases = ['T01']
+subjects = ['TKAS00']
+cases = ['Intact-noMPA', 'Intact-MPA']
 
 # Base study path (Windows style)
 # study = r'S:\BiomechanicsResearch/groupImhauser/Modeling/TKA modeling projects\Zimmer Persona PS - CPS -UC - MC/PFJ-Inverse-Kinematics'

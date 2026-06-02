@@ -15,6 +15,9 @@ function [patT] = patellaACS(ivPath,ivFile,side)
 %X-axis (medial / lateral) = patT(1:3,1), Y-axis (anterior / posterior = patT(1:3,2),
 %Z-axis (proximal / distal) = patT(1:3,3), origin = patT(1:3,4)
 addpath('C:\Users\pourmodhejir\Documents\GitHub\TKR\Functions\IVCode')
+addpath('C:\Users\pourmodhejir\Documents\GitHub\TKR\Functions\')
+addpath('S:\groupImhauser\Tool Box\RegistrationFunctions') %general functions
+
 
 global objf_out;
 

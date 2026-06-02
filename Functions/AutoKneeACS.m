@@ -19,29 +19,12 @@ function AutoKneeACS(codePath, fld,leg)
 addpath([codePath '\Functions\IVCode'])
 addpath([codePath '\Functions\PolyfitnTools'])
 
-c = dir([fld 'Pat-Processing\*.iv']); 
-savefld = [fld 'model_inputs\Transformations\'];
+
+c = dir([fld '*.iv']); 
+savefld = [fld 'Transformations\'];
 
 for i = 1:size(c,1)
     %Get transform 
-%     if contains(c(i).name,'Fem') && ~contains(c(i).name,'Cart') && ~contains(c(i).name,'crop')
-%         femacs = getFemurACS(fullfile(c(i).folder,c(i).name),leg);
-%         femacs = inv(femacs); %for use in adams
-%         
-%         fid = fopen(fullfile(savefld,'Fem_MRI2Build.tfm'),'w');
-%         for j = 1:4
-%             fprintf(fid,'%f %f %f %f\n',femacs(j,:));
-%         end
-%         fclose('all');
-%     elseif contains(c(i).name,'Tib') && ~contains(c(i).name,'Cart') && ~contains(c(i).name,'crop')
-%         tibacs = getTibiaACS(fullfile(c(i).folder,c(i).name));
-%         tibacs = inv(tibacs); %for use in adams
-% 
-%         fid = fopen(fullfile(savefld,'Tib_MRI2Build.tfm'),'w');
-%         for j = 1:4
-%             fprintf(fid,'%f %f %f %f\n',tibacs(j,:));
-%         end
-%         fclose('all');
     if contains(c(i).name,'PatIntact-CT') %&& ~contains(c(i).name,'Cart')
         fprintf('-------------------- Here ----------------------- \n')
         patacs = patellaACS(c(i).folder,c(i).name,leg); 
@@ -68,25 +51,25 @@ for i = 1:size(c,1)
         fclose(fid);
         
         
-        % Create PC2FC with Unit for Wrap
-        R_CT2FC = readXformFile([savefld 'FemCT2FC.tfm']);
-        R_PC2FC = R_CT2FC*inv(patacs);
-        
-        fid = fopen(fullfile(savefld,'PatPC2FC.tfm'),'w');
-        for j = 1:4
-            fprintf(fid,'%f %f %f %f\n',R_PC2FC(j,:));
-        end
-        fprintf(fid, '\n\n');
-        angles = Xform2XYZ123(R_PC2FC);
-        fprintf(fid, '\n');
-        fprintf(fid, 'Units: mm\n');
-        fprintf(fid, '# rotation x: %10.6f\n', angles(4));
-        fprintf(fid, '# rotation y: %10.6f\n', angles(5));
-        fprintf(fid, '# rotation z: %10.6f\n', angles(6));
-        fprintf(fid, '# translation  x: %10.6f\n', angles(1));
-        fprintf(fid, '# translation  y: %10.6f\n', angles(2));
-        fprintf(fid, '# translation  z: %10.6f\n', angles(3));
-        fclose(fid);
+        % % Create PC2FC with Unit for Wrap
+        % R_CT2FC = readXformFile([savefld 'FemCT2FC.tfm']);
+        % R_PC2FC = R_CT2FC*inv(patacs);
+        % 
+        % fid = fopen(fullfile(savefld,'PatPC2FC.tfm'),'w');
+        % for j = 1:4
+        %     fprintf(fid,'%f %f %f %f\n',R_PC2FC(j,:));
+        % end
+        % fprintf(fid, '\n\n');
+        % angles = Xform2XYZ123(R_PC2FC);
+        % fprintf(fid, '\n');
+        % fprintf(fid, 'Units: mm\n');
+        % fprintf(fid, '# rotation x: %10.6f\n', angles(4));
+        % fprintf(fid, '# rotation y: %10.6f\n', angles(5));
+        % fprintf(fid, '# rotation z: %10.6f\n', angles(6));
+        % fprintf(fid, '# translation  x: %10.6f\n', angles(1));
+        % fprintf(fid, '# translation  y: %10.6f\n', angles(2));
+        % fprintf(fid, '# translation  z: %10.6f\n', angles(3));
+        % fclose(fid);
         
         
         fid = fopen(fullfile(savefld,'PatCT2PC_reduced.tfm'),'w');

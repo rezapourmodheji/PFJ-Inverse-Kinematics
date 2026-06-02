@@ -13,8 +13,8 @@
 clear; close all; clc
 
 %% Inputs 
-subs  = {'TTOS07'};
-cases = {'T01'};
+subs  = {'TKAS00'};
+cases = {'Intact_cLatMenisc_CT2'};
 leg = {'L'};
 %%
 % study = 'S:\BiomechanicsResearch\groupImhauser\Modeling\TKA modeling projects\Medacta\';
@@ -36,12 +36,12 @@ info.batch = true;
 %% Run Function 
 for i = 1:length(subs)
     subject = subs{i};
-    for j = 1:length(cases)
-        thecase = cases{j};
-%             subjectDirectory = [study 'Data_Reduced\Subjects\' subject '\' thecase '\' height '\'];
-            subjectDirectory = [study 'Data_Raw\Subjects\' subject '\'];
-            AutoKneeACS(codePath,  subjectDirectory , leg{i} )
-    end
+    % ------------------------
+    % ------------------------ Check Geometries_CT2
+    % -------------------------
+    % ------------------------
+    subjectDirectory = [study 'Data_Raw\Subjects\' subject '\' 'CT-Data\Geometries_CT2\bones\'];
+    AutoKneeACS(codePath,  subjectDirectory , 'L' )
     disp(['Done ' subs{i} '.'])
 end
 
@@ -80,37 +80,34 @@ end
 %     fprintf(fid,'%f %f %f %f\n',sacs(j,:));
 % end
 % fclose('all');
-return
 
+
+%% Visualize 
 %% Visualize 
 figure
 hold on
 for i = 1:length(subs)
     subject = subs{i};
-    for j = 1:length(cases)
-        thecase = cases{j};
-        for h = 1:length(heights)
-            height = heights{h};
-            subjectDirectory = [study 'Data_Raw\Subjects\' subject '\'];
-            transDirectory = [subjectDirectory 'model_inputs\Transformations\'];
-            geomDirectory = [subjectDirectory 'Pat-Processing\'];
+            % ------------------------
+    % ------------------------ Check Geometries_CT2
+    % -------------------------
+    % ------------------------
+    geomDirectory = [study 'Data_Raw\Subjects\' subject '\' 'CT-Data\Geometries_CT2\bones\'];
+    transDirectory = [geomDirectory  'Transformations\']
             % read patella
-            [pts.PatIntact{i,j,h},cns.PatIntact{i,j,h}] = ...
+            [pts.PatIntact{i},cns.PatIntact{i}] = ...
                 read_vrml_fast([geomDirectory 'PatIntact-CT' '.iv']); 
-            cns.PatIntact{i,j,h} = cns.PatIntact{i,j,h}(:,1:3)+1;
+            cns.PatIntact{i} = cns.PatIntact{i}(:,1:3)+1;
             % bring in the acs 
-            acs.PatIntact{i,j,h} = dlmread( [transDirectory 'PatCT2PC_reduced.tfm'] );
+            acs.PatIntact{i} = dlmread( [transDirectory 'PatCT2PC_reduced.tfm'] );
             
             
 %             subplot(3,1,1)
-            patch('Faces',cns.PatIntact{i,j,h},'Vertices',pts.PatIntact{i,j,h},...
+            patch('Faces',cns.PatIntact{i},'Vertices',pts.PatIntact{i},...
                 'FaceColor',[0.5 0.5 0.5],'edgecolor','none','FaceAlpha',0.2); hold on 
             
-            plotcs_colour(inv(acs.PatIntact{i,j,h}),50,[1 0 0;0 1 0;0 0 1]); 
+            plotcs_colour(inv(acs.PatIntact{i}),50,[1 0 0;0 1 0;0 0 1]); 
             axis equal
 %             view([0 0])
-        end
-    end
     disp(['Done ' subs{i} '.'])
 end
-

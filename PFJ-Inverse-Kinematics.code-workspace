@@ -2,9 +2,6 @@
 	"folders": [
 		{
 			"path": "."
-		},
-		{
-			"path": "../../../../../temp/PFJ-Inverse-Kinematics/Data_Reduced/Subjects"
 		}
 	]
 }

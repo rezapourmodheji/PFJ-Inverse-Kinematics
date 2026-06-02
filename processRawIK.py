@@ -30,8 +30,8 @@ import matplotlib.pyplot as plt
 study = r'C:/temp/PFJ-Inverse-Kinematics/'
 adams_exe = r"C:/Program Files/MSC.Software\Adams/2021_4_856550/common/mdi.bat"
 
-subs  = ['TKAP01']
-cases = ['T01', 'T02', 'T04', 'T05']
+subs  = ['TKAS00']
+cases = ['Intact_noMPA', 'Intact_MPA', 'Intact_cACL', 'Intact_cLatMenisc']
 
 # ────────────────────────────────────────────────────────────────
 # Create figure with 5 subplots (one for each case)
@@ -63,6 +63,8 @@ for i, case in enumerate(cases):
         ik_output = pd.read_csv(filepath, sep='\t', skiprows=1)
         ik_output.columns = [col.strip() for col in ik_output.columns]
         
+        cut_off_time = 2.0  # seconds
+        ik_output = ik_output[ik_output['Time'] >= cut_off_time]
         # Plot Alpha and Gamma
         ax.plot(ik_output['Time'], ik_output['AlphaTib'], label='AlphaTib', linewidth=1.5)
         ax.plot(ik_output['Time'], ik_output['GammaTib'], label='GammaTib', linewidth=1.5)
@@ -91,6 +93,11 @@ for case in cases:
     filepath = subcase.output_dir / f"{subcase.model_name}.tab"
     
     ik_output = pd.read_csv(filepath, sep='\t', skiprows=1)
+    ik_output.columns = [col.strip() for col in ik_output.columns]
+    
+    cut_off_time = 2.0  # seconds
+    
+    ik_output = ik_output[ik_output['Time'] >= cut_off_time]
     ik_output.columns = [col.strip() for col in ik_output.columns]
     plt.plot(ik_output['Time'], ik_output['AlphaTib'], label=f'{case} AlphaTib')
     plt.plot(ik_output['Time'], ik_output['GammaTib'], '--', label=f'{case} GammaTib')

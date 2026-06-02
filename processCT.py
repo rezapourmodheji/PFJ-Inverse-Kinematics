@@ -26,12 +26,19 @@ study = r'C:\\temp\\PFJ-Inverse-Kinematics\\'
 
 
 fem_spheres = ['F1','F2','F3','F4']
+# ----------------------------------------------------------------------
+# ----------------------------------------------------------------------
+# !!!!!!!!!!!!! Check here -
+# !!!!!!!!!!!!! Check here -
+# fem_spheres = ['F1-CT2','F2-CT2','F3-CT2','F4-CT2']
+# ----------------------------------------------------------------------
+# ----------------------------------------------------------------------
+# ----------------------------------------------------------------------
 tib_spheres = ['T1','T2','T3','T4']
 pat_spheres = ['P1','P2','P3','P4']
 spheres = fem_spheres + tib_spheres + pat_spheres
 
-subs = ['TTOS07']
-cases = ['T01']
+subs = ['TKAS00']
 
 def inspect_object(obj, max_value_len=60):
     """Quick & opinionated inspector"""
@@ -61,93 +68,100 @@ def inspect_object(obj, max_value_len=60):
 
 for i in range (len(subs)):
     subject = subs[i]
-    for j in range(len(cases)):
-        thecase = cases[j]
-        subdir = study + 'Data_Raw\\Subjects' + '\\' + subject + '\\' + thecase + '\\'
-        geomdir = subdir + 'CT-Data' + '\\' + 'Geometries' + '\\'
-        landmarkBookFile = geomdir + subject + '_' + 'landmarkBook.xlsx'
-        landmarkBook = xlsxwriter.Workbook(landmarkBookFile)
-        landmarkSheet = landmarkBook.add_worksheet()
-        data = [["feature", "X (mm)", "Y (mm)", "Z (mm)", "Body"]]
-        # Open New Geomagic Wrap Session
-        geo.new()
-        for k in range(len(spheres)):
-            sphere = spheres[k]
-            geo.open(0, 1,  geomdir + 'markers' + '\\' + sphere + '.stl')
+
+    subdir = study + 'Data_Raw\\Subjects' + '\\' + subject + '\\' 
+    geomdir = subdir + 'CT-Data' + '\\' + 'Geometries_CT2' + '\\'
+    # ----------------------------------------------------------------------
+    # ----------------------------------------------------------------------
+    # ----------------------------------------------------------------------
+    # !!!!!!!!!!!!! Check here -
+    landmarkBookFile = geomdir + subject + '_' + 'landmarkBook_Trial1.xlsx'
+    # ----------------------------------------------------------------------
+    # ----------------------------------------------------------------------
+    # ----------------------------------------------------------------------
+    # ----------------------------------------------------------------------
+    landmarkBook = xlsxwriter.Workbook(landmarkBookFile)
+    landmarkSheet = landmarkBook.add_worksheet()
+    data = [["feature", "X (mm)", "Y (mm)", "Z (mm)", "Body"]]
+    # Open New Geomagic Wrap Session
+    geo.new()
+    for k in range(len(spheres)):
+        sphere = spheres[k]
+        geo.open(0, 1,  geomdir + 'markers' + '\\' + sphere + '.stl')
+        activeModel = geoapp.getActiveModel()
+        mesh = geoapp.getMesh(activeModel)
+        spherecenter = mesh.centroid*1000
+        data = data + [[sphere, spherecenter[0], spherecenter[1], spherecenter[2], sphere]]
+    # Open New Geomagic Wrap Session
+    geo.new()
+    geoapp.openFile(geomdir + subject + '-Landmarks.wrp')
+    # Get a list of all models in this file.
+    models = geoapp.getModels()
+
+    # Iterate through list of model.
+    for model in models:
+        if model.name == "Fem":
+            geoapp.setActiveModel(model)
+
+            # Get the currently selected model in the model manager.
             activeModel = geoapp.getActiveModel()
-            mesh = geoapp.getMesh(activeModel)
-            spherecenter = mesh.centroid*1000
-            data = data + [[sphere, spherecenter[0], spherecenter[1], spherecenter[2], sphere]]
-        # Open New Geomagic Wrap Session
-        geo.new()
-        geoapp.openFile(geomdir + subject + '-Landmarks.wrp')
-        # Get a list of all models in this file.
-        models = geoapp.getModels()
+            # if activeModel.name == 'PatIntact-PC':
+            print(' The active model is ', activeModel.name)
+            features = geoapp.getFeatures(activeModel)
+            TARGET_FEATURES = {
+                # Femur landmarks
+                'Fem_MidCond',
+                'Fem_Head',
+                'Fem_MedEpiCond',
+                'Fem_LatEpiCond'
+            }
+            for feature in features:
+                if feature.name not in TARGET_FEATURES:
+                    continue
+                print(f"feature = {feature.name}")
+                # convert meters → mm once
+                x, y, z = feature.position
+                px, py, pz = x * 1000, y * 1000, z * 1000
+                data.append([feature.name, px, py, pz, "Fem"])
+        elif model.name == 'Tib':
+            geoapp.setActiveModel(model)
 
-        # Iterate through list of model.
-        for model in models:
-            if model.name == "Fem":
-                geoapp.setActiveModel(model)
-
-                # Get the currently selected model in the model manager.
-                activeModel = geoapp.getActiveModel()
-                # if activeModel.name == 'PatIntact-PC':
-                print(' The active model is ', activeModel.name)
-                features = geoapp.getFeatures(activeModel)
-                TARGET_FEATURES = {
-                    # Femur landmarks
-                    'Fem_MidCond',
-                    'Fem_Head',
-                    'Fem_MedEpiCond',
-                    'Fem_LatEpiCond'
-                }
-                for feature in features:
-                    if feature.name not in TARGET_FEATURES:
-                        continue
-                    print(f"feature = {feature.name}")
-                    # convert meters → mm once
-                    x, y, z = feature.position
-                    px, py, pz = x * 1000, y * 1000, z * 1000
-                    data.append([feature.name, px, py, pz, "Fem"])
-            elif model.name == 'Tib':
-                geoapp.setActiveModel(model)
-
-                # Get the currently selected model in the model manager.
-                activeModel = geoapp.getActiveModel()
-                # if activeModel.name == 'PatIntact-PC':
-                print(' The active model is ', activeModel.name)
-                features = geoapp.getFeatures(activeModel)
-                TARGET_FEATURES = {                    
-                    # Tibia / Fibula
-                    'Tib_Med',
-                    'Tib_Lat',
-                    'Tib_MidSpine',
-                    'Tib_Ankle'
-                }
-                for feature in features:
-                    if feature.name not in TARGET_FEATURES:
-                        continue
-                    print(f"feature = {feature.name}")
-                    # convert meters → mm once
-                    x, y, z = feature.position
-                    px, py, pz = x * 1000, y * 1000, z * 1000
-                    data.append([feature.name, px, py, pz, "Tib"])
+            # Get the currently selected model in the model manager.
+            activeModel = geoapp.getActiveModel()
+            # if activeModel.name == 'PatIntact-PC':
+            print(' The active model is ', activeModel.name)
+            features = geoapp.getFeatures(activeModel)
+            TARGET_FEATURES = {                    
+                # Tibia / Fibula
+                'Tib_Med',
+                'Tib_Lat',
+                'Tib_MidSpine',
+                'Tib_Ankle'
+            }
+            for feature in features:
+                if feature.name not in TARGET_FEATURES:
+                    continue
+                print(f"feature = {feature.name}")
+                # convert meters → mm once
+                x, y, z = feature.position
+                px, py, pz = x * 1000, y * 1000, z * 1000
+                data.append([feature.name, px, py, pz, "Tib"])
 
 
 
-                        
                     
+                
 
 
-        
+    
 
-        for row_idx, row in enumerate(data):
-            for col_idx, value in enumerate(row):
-                # print(row_idx, row)
-                # print(col_idx, value)
-                landmarkSheet.write(row_idx, col_idx, value)
+    for row_idx, row in enumerate(data):
+        for col_idx, value in enumerate(row):
+            # print(row_idx, row)
+            # print(col_idx, value)
+            landmarkSheet.write(row_idx, col_idx, value)
 
 
-        # Close the workbook to save the file
-        landmarkBook.close()
-        geo.new()
+    # Close the workbook to save the file
+    landmarkBook.close()
+    geo.new()
